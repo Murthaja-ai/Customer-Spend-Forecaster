@@ -131,7 +131,12 @@ def test_empty_frame_with_all_headers_returns_empty_result(artifacts):
 @pytest.mark.parametrize("bad", ["", "   ", "not-a-number", np.inf, -np.inf, -1])
 def test_blank_nonnumeric_infinite_and_negative_values_are_invalid(valid_rows, bad):
     frame = valid_rows.iloc[[0]].copy()
+    # Preserve blank and nonnumeric input as strings under pandas 3 instead of
+    # allowing assignment into the inferred numeric dtype to coerce it first.
+    frame["monetary_mean"] = frame["monetary_mean"].astype(object)
     frame.loc[frame.index[0], "monetary_mean"] = bad
+    assert frame["monetary_mean"].dtype == object
+    assert frame.loc[frame.index[0], "monetary_mean"] == bad
     _, errors, _ = batch_forecast.validate_batch(frame)
     assert bool(errors.iloc[0])
 
@@ -148,8 +153,11 @@ def test_zero_monetary_sum_is_invalid(valid_rows):
 @pytest.mark.parametrize("column", ["active_duration_days", "frequency"])
 def test_fractional_integer_features_are_invalid(valid_rows, column):
     frame = valid_rows.iloc[[0]].copy()
-    frame.loc[frame.index[0], column] += 0.5
-    _, errors, _ = batch_forecast.validate_batch(frame)
+    frame[column] = frame[column].astype(float)
+    fractional_value = 360.5 if column == "active_duration_days" else 1200.5
+    frame.loc[frame.index[0], column] = fractional_value
+    numeric, errors, _ = batch_forecast.validate_batch(frame)
+    assert numeric.loc[frame.index[0], column] == fractional_value
     assert "must be an integer" in errors.iloc[0]
 
 
@@ -201,8 +209,13 @@ def test_invalid_rows_remain_with_empty_predictions_and_skip_model_calls(valid_r
 @requires_implementation
 def test_exactly_one_seg_persona_indicator_per_valid_row(valid_rows, artifacts):
     numeric, errors, _ = batch_forecast.validate_batch(valid_rows)
-    valid = numeric.loc[~errors]
+    valid_mask = errors.eq("")
+    valid = numeric.loc[valid_mask]
+    assert valid_mask.all()
+    assert len(valid) == len(valid_rows)
     batch_forecast.predict_batch(valid, artifacts)
+    assert artifacts["xgb"].calls == 1
+    assert artifacts["xgb"].last_frame is not None
     indicators = artifacts["xgb"].last_frame.filter(regex=r"^Seg_")
     assert indicators.shape[1] > 0
     assert (indicators.eq(1).sum(axis=1) == 1).all()
