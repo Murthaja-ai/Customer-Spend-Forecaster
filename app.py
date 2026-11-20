@@ -168,12 +168,13 @@ with tab2:
                             results = run_batch_forecast(df, load_batch_models())
                             st.subheader("Batch Forecast Results")
                             st.dataframe(results)
-                            csv_bytes = results.to_csv(index=False).encode("utf-8")
+                            csv_bytes = results.to_csv(index=False).encode("utf-8-sig")
                             st.download_button(
                                 "Download prediction results as CSV",
                                 data=csv_bytes,
                                 file_name="customer_spend_forecasts.csv",
                                 mime="text/csv",
+                                on_click="ignore",
                                 use_container_width=True,
                             )
                         except Exception as e:
