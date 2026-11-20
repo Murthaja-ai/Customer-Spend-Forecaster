@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import joblib
+from batch_forecast import REQUIRED_COLUMNS, run_batch_forecast
 
 # Layout and Title
 st.set_page_config(page_title="AI Financial Forecaster", layout="wide", page_icon="🏦")
@@ -22,6 +23,15 @@ def load_models():
     xgb = joblib.load('models/future_spend_xgboost_model.joblib')
     features = joblib.load('models/predictive_feature_columns.joblib')
     return scaler, kmeans, persona_map, xgb, features
+
+def load_batch_models():
+    return {
+        "scaler": scaler,
+        "kmeans": kmeans_model,
+        "persona_map": persona_map,
+        "xgb": xgb_model,
+        "expected_features": expected_features,
+    }
 
 try:
     scaler, kmeans_model, persona_map, xgb_model, expected_features = load_models()
@@ -132,18 +142,43 @@ with tab1:
         st.caption("ℹ️ *Note: Predictions are directional estimates based on historical behavioral data. Not financial advice.*")
 
 with tab2:
-    st.write("Upload a CSV of customer transaction data to generate batch predictions.")
+    st.write("Upload one row per customer with the behavioral features needed for batch predictions.")
     uploaded_file = st.file_uploader("Upload Customer CSV", type=["csv"])
-    
+
     if uploaded_file is not None:
         try:
             df = pd.read_csv(uploaded_file)
-            st.success(f"✅ Successfully loaded {len(df)} customers.")
-            
-            if st.button("Run Batch Prediction"):
-                with st.spinner("Processing data through ML Pipeline..."):
-                    st.write("Preview of uploaded data:")
-                    st.dataframe(df.head())
-                    st.info("Future enhancement: uploaded customer records will be processed through the same Scaler → K-Means → XGBoost pipeline, producing downloadable customer forecasts and retention recommendations.")
+            missing_columns = [column for column in REQUIRED_COLUMNS if column not in df.columns]
+            if missing_columns:
+                st.error(
+                    "CSV is missing required column(s): "
+                    + ", ".join(missing_columns)
+                    + ". Include all seven required behavioral feature columns."
+                )
+            if df.empty:
+                st.error("The uploaded CSV contains zero customer rows. Add at least one customer record and upload it again.")
+            if not missing_columns and not df.empty:
+                st.success(f"\u2705 Successfully loaded {len(df)} customers.")
+                st.write("Preview of uploaded data:")
+                st.dataframe(df.head())
+
+                if st.button("Run Batch Prediction"):
+                    with st.spinner("Processing data through ML Pipeline..."):
+                        try:
+                            results = run_batch_forecast(df, load_batch_models())
+                            st.subheader("Batch Forecast Results")
+                            st.dataframe(results)
+                            csv_bytes = results.to_csv(index=False).encode("utf-8")
+                            st.download_button(
+                                "Download prediction results as CSV",
+                                data=csv_bytes,
+                                file_name="customer_spend_forecasts.csv",
+                                mime="text/csv",
+                                use_container_width=True,
+                            )
+                        except Exception as e:
+                            st.error(f"Batch prediction failed. Error: {e}")
+        except pd.errors.EmptyDataError:
+            st.error("The uploaded CSV has no readable header or customer rows. Include the required columns and at least one customer record.")
         except Exception as e:
             st.error(f"Error reading file: {e}")

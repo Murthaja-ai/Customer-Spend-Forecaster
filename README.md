@@ -94,7 +94,7 @@ The pipeline is deployed via a **Streamlit** web application, bridging the gap b
     *   🚨 **< 0.95 (Decline):** Triggers immediate Retention Marketing.
     *   📈 **> 1.05 (Growth):** Triggers Premium Upgrade Offers.
     *   ⚖️ **Stable:** Recommends continued engagement monitoring.
-*   **Scalable Interface:** Features a dual-tab architecture supporting single-customer analysis and CSV upload workflows, with batch prediction functionality planned as a future enhancement.
+*   **Scalable Interface:** Features single-customer analysis and CSV batch predictions, including row-level validation feedback and downloadable forecast results.
 
 ---
 
@@ -114,13 +114,15 @@ The pipeline is deployed via a **Streamlit** web application, bridging the gap b
 * **Evaluation split:** Predictive evaluation uses a random 80/20 customer-level hold-out.
 * **Persona preprocessing:** K-Means personas were fitted before the predictive train/test split; this is a preprocessing limitation, although the clustering is unsupervised and does not use the future target.
 * **Dataset:** The project uses a simulated dataset.
-* **Bulk prediction:** The Bulk CSV tab currently previews uploaded data; batch prediction is planned as a future enhancement.
+* **Bulk prediction:** Batch CSV input requires one customer per row and the seven behavioral features: `active_duration_days`, `avg_days_between_swipes`, `frequency`, `monetary_sum`, `monetary_mean`, `monetary_max`, and `monetary_std`. An optional `customer_id` and other source columns are preserved. Rows with validation errors remain in the downloadable output without predictions; zero `monetary_sum` is rejected. A row may contain both validation errors and warnings: errors prevent model prediction, while warnings provide additional context.
+* **Extrapolation warnings:** The app flags `frequency > 2500` or `monetary_sum > 250000` as heuristic warning thresholds for possible extrapolation. These cutoffs are not verified training maxima.
 
 ## 📂 Repository Structure
 
 ```text
 Customer-Spend-Forecaster/
 ├── app.py                  # Main Streamlit web application & UI layer
+├── batch_forecast.py       # Batch validation, prediction, and result generation
 ├── requirements.txt        # Python dependencies for deployment
 ├── README.md               # Project documentation
 ├── assets/                 # Architecture diagrams, SHAP plots, and UI screenshots
