@@ -244,3 +244,59 @@ def test_batch_prediction_matches_single_customer_calculation_and_label(
     )
     assert result.loc[0, "recommendation"] == expected_label
     assert result.loc[0, "recommendation"] == expected["recommendation"]
+
+
+@requires_implementation
+def test_multiple_clusters_map_to_correct_persona_indicators_and_names(valid_rows, artifacts):
+    class MultiClusterKMeans:
+        def predict(self, frame):
+            return np.array([0, 1], dtype=int)
+
+    artifacts["kmeans"] = MultiClusterKMeans()
+    artifacts["persona_map"] = {0: "High-Value Loyal", 1: "High Variability"}
+    result = batch_forecast.run_batch_forecast(valid_rows, artifacts)
+
+    assert result["persona"].tolist() == ["High-Value Loyal", "High Variability"]
+    indicators = artifacts["xgb"].last_frame.filter(regex=r"^Seg_")
+    assert indicators.columns.tolist() == ["Seg_High-Value Loyal", "Seg_High Variability"]
+    assert indicators.to_numpy().tolist() == [[1.0, 0.0], [0.0, 1.0]]
+
+
+@requires_implementation
+def test_invalid_first_row_keeps_valid_predictions_aligned(valid_rows, artifacts):
+    class FrequencyXGB(XGB):
+        def predict(self, frame):
+            self.calls += 1
+            self.last_frame = frame.copy()
+            return frame["frequency"].to_numpy(dtype=float) / 1000
+
+    frame = pd.concat(
+        [valid_rows.iloc[[0]], valid_rows.iloc[[0]], valid_rows.iloc[[1]]],
+        ignore_index=True,
+    )
+    frame.loc[0, "monetary_mean"] = 90000
+    artifacts["xgb"] = FrequencyXGB()
+    result = batch_forecast.run_batch_forecast(frame, artifacts)
+
+    assert result["customer_id"].tolist() == frame["customer_id"].tolist()
+    assert result.loc[0, "validation_errors"]
+    assert pd.isna(result.loc[0, "forecast_ratio"])
+    assert result.loc[1:, "forecast_ratio"].tolist() == pytest.approx(
+        [np.exp(1.2), np.exp(0.8)], rel=1e-6, abs=1e-8
+    )
+    assert artifacts["xgb"].calls == 1
+    assert artifacts["xgb"].last_frame["frequency"].tolist() == [1200, 800]
+
+
+@requires_implementation
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [("frequency", 2501), ("monetary_sum", 250001)],
+)
+def test_extrapolation_thresholds_warn_without_validation_error(valid_rows, column, value):
+    frame = valid_rows.iloc[[0]].copy()
+    frame[column] = value
+    _, errors, warnings = batch_forecast.validate_batch(frame)
+
+    assert not errors.iloc[0]
+    assert "exceeds historical training limits" in warnings.iloc[0]

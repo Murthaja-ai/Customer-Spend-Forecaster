@@ -1,6 +1,6 @@
 # 🏦 AI Customer Spend Forecaster & Behavioral Segmentation
 
-[![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)](https://www.python.org/)
 [![XGBoost](https://img.shields.io/badge/XGBoost-Enabled-orange.svg)](https://xgboost.readthedocs.io/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-Machine%20Learning-F7931E.svg)](https://scikit-learn.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-Deployed-FF4B4B.svg)](https://streamlit.io/)
@@ -94,7 +94,7 @@ The pipeline is deployed via a **Streamlit** web application, bridging the gap b
     *   🚨 **< 0.95 (Decline):** Triggers immediate Retention Marketing.
     *   📈 **> 1.05 (Growth):** Triggers Premium Upgrade Offers.
     *   ⚖️ **Stable:** Recommends continued engagement monitoring.
-*   **Scalable Interface:** Features single-customer analysis and CSV batch predictions, including row-level validation feedback and downloadable forecast results.
+*   **Interface:** Features single-customer analysis and CSV batch predictions, including row-level validation feedback and downloadable forecast results. Try the Bulk Data Upload feature with [`sample_data/batch_sample.csv`](sample_data/batch_sample.csv).
 
 ---
 
@@ -116,6 +116,8 @@ The pipeline is deployed via a **Streamlit** web application, bridging the gap b
 * **Dataset:** The project uses a simulated dataset.
 * **Bulk prediction:** Batch CSV input requires one customer per row and the seven behavioral features: `active_duration_days`, `avg_days_between_swipes`, `frequency`, `monetary_sum`, `monetary_mean`, `monetary_max`, and `monetary_std`. An optional `customer_id` and other source columns are preserved. Rows with validation errors remain in the downloadable output without predictions; zero `monetary_sum` is rejected. A row may contain both validation errors and warnings: errors prevent model prediction, while warnings provide additional context.
 * **Extrapolation warnings:** The app flags `frequency > 2500` or `monetary_sum > 250000` as heuristic warning thresholds for possible extrapolation. These cutoffs are not verified training maxima.
+* **Model serialization versions:** The saved models were created with scikit-learn 1.8.0 and run using the pinned scikit-learn 1.9.0 version. A version warning may appear during loading; training-time cluster assignments were reproduced for all 908 real customers.
+* **Zero historical spending:** The Single Customer tab accepts Total Spend = 0, while batch validation rejects `monetary_sum = 0`.
 
 ## 📂 Repository Structure
 
@@ -124,6 +126,7 @@ Customer-Spend-Forecaster/
 ├── app.py                  # Main Streamlit web application & UI layer
 ├── batch_forecast.py       # Batch validation, prediction, and result generation
 ├── requirements.txt        # Python dependencies for deployment
+├── requirements-dev.txt    # Development test dependencies
 ├── README.md               # Project documentation
 ├── assets/                 # Architecture diagrams, SHAP plots, and UI screenshots
 │   ├── dashboard.png
@@ -132,7 +135,10 @@ Customer-Spend-Forecaster/
 │   └── demo.gif
 ├── models/                 # Serialized .joblib files (XGBoost, K-Means, Scaler)
 ├── notebooks/              # Jupyter notebooks for EDA and Model Training
-└── data/                   # Processed datasets (raw data ignored via .gitignore)
+├── sample_data/            # Example CSV for Bulk Data Upload
+├── scripts/                 # Real-model parity validation script
+├── tests/                   # Automated tests using mock model artifacts
+└── data/                    # Processed datasets (raw data ignored via .gitignore)
 ```
 
 ## 💻 How to Run This App Locally
@@ -163,6 +169,17 @@ pip install -r requirements.txt
 ```bash
 streamlit run app.py
 ```
+
+## Running tests
+
+Install the development test dependency and run the automated suite from the project root:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -v -rs -p no:cacheprovider
+```
+
+The automated tests use mock model artifacts; they do not load or retrain the saved production models.
 
 ---
 

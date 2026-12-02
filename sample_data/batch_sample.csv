@@ -1,0 +1,10 @@
+customer_id,active_duration_days,avg_days_between_swipes,frequency,monetary_sum,monetary_mean,monetary_max,monetary_std,note
+C001,350,0.5,700,50000,71.43,900,85,valid-regular
+C002,300,2.0,150,12000,80,600,70,valid-PARITY-ROW
+C003,340,17.9,20,60000,3000,12000,2500,valid-big-spender
+C004,200,40.0,6,1500,250,600,150,valid-low-activity
+C005,300,2.0,150,12000,,600,70,ERROR-blank-monetary_mean
+C006,300,2.0,150,0,0,0,0,ERROR-zero-monetary_sum
+C007,300,2.0,150,12000,80,50,70,ERROR-max-below-mean
+C008,300,2.0,10.5,12000,80,600,70,ERROR-fractional-frequency
+C009,360,0.12,3000,200000,66.67,900,80,WARNING-frequency-over-2500
